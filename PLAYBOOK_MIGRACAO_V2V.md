@@ -96,6 +96,12 @@ qm set 104 --ide2 local:iso/virtio-win.iso,media=cdrom
 
 ## ⚡ Passo 2: Streaming de Dados em Bloco via SSH
 
+> [!IMPORTANT]
+> **Consistência Transacional & Isolamento (Cold Migration):**  
+> O streaming de blocos brutos (`cat | dd`) é executado com a VM de origem **100% desligada** (Passo 0.5). Isso garante:
+> 1. **Consistência absoluta do NTFS:** Ausência de escritas concorrentes ou dados retidos em cache de memória do SO.
+> 2. **Isolamento de rede nativo:** Impede conflito de ARP/IP e duplicidade de MAC Address na rede local durante a cópia.
+
 Garante taxa sustentada de 106 MB/s sem sofrer gargalos ou *timeouts* da API Web/FUSE.
 
 No Proxmox VE:
@@ -290,14 +296,20 @@ umount /mnt/win_marketing_dest
 
 ---
 
-## ✅ Passo 8: Homologação e Checklist Final `[100% VALIDADO]`
+## ✅ Passo 8: Homologação e Checklist Final de Aceite `[100% VALIDADO]`
 
+### 8.1 Validação de Infraestrutura & Hipervisor
 - [x] VM inicializa sem BSOD diretamente pelo disco `scsi0` (`ssd=1`).
-- [x] IP `10.1.50.14` respondendo a pings e acessível via RDP (`mstsc`).
-- [x] QEMU Guest Agent reportando IPs e uso de memória no painel do Proxmox.
-- [x] Status do Windows: "O Windows está ativado" (`slmgr.vbs /dli`).
-- [x] Teste de login de usuários, aplicações de produção e impressoras validados.
-- [x] Unidade de dados do Marketing (800 GiB) montada e íntegra.
+- [x] QEMU Guest Agent operacional (reportando IPs, discos e consumo de memória na interface do Proxmox).
+- [x] Licença do Windows Server reativada com êxito (`slmgr.vbs /dli` / `slmgr.vbs /xpr`).
+- [x] Unidade secundária de dados (800 GiB / Marketing) montada, íntegra e compartilhada na rede.
+
+### 8.2 Validação de Serviço Windows & RDP (Produção)
+- [x] **Canal Seguro do Active Directory:** Comunicação de domínio validada sem quebra de confiança (`nltest /sc_query:DOMINIO` ou `Test-ComputerSecureChannel`).
+- [x] **Conectividade & Logon RDP:** Sessões remotas (`mstsc`) conectando normalmente com usuários do domínio.
+- [x] **Carregamento de Perfis de Usuário:** Perfis carregando sem erros (sem geração de perfil temporário `TEMP`).
+- [x] **Aplicações de Linha de Negócio:** Aplicações de produção e bancos de dados locais/remotos validados.
+- [x] **Impressoras & Compartilhamentos:** Spooler operacional e mapeamentos de rede com permissões NTFS preservadas.
 
 
 ---
