@@ -2,14 +2,14 @@
 # ==============================================================================
 # Script: restore_marketing.sh
 # Finalidade: Restaurar o backup do Setor Marketing (/Pool2/marketing_backup)
-#             para a nova unidade F:\Marketing da VM (//10.1.50.14/Marketing)
-# Execução: Executar no nó Proxmox VE (10.1.50.212) como root.
+#             para a nova unidade F:\Marketing da VM (//10.0.0.50/Marketing)
+# Execução: Executar no nó Proxmox VE (10.0.0.10) como root.
 # ==============================================================================
 
 set -e
 
 ENV_FILE="/root/.env"
-DEST_SHARE="//10.1.50.14/Marketing"
+DEST_SHARE="//10.0.0.50/Marketing"
 MOUNT_POINT="/mnt/win_marketing_dest"
 SRC_DIR="/Pool2/marketing_backup"
 LOG_FILE="/var/log/restore_marketing.log"

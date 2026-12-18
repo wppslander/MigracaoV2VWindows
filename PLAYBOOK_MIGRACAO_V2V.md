@@ -2,7 +2,7 @@
 
 > **Guia de Execução Rápida, Passo a Passo e 100% Replicável**  
 > **Target:** Windows Server (UEFI / OVMF / GPT / ZFS / VirtIO SCSI)  
-> **Caso de Referência:** VM `rdp` (`10.1.50.14`) | ESXi `10.1.50.252` ➔ Proxmox `10.1.50.212` (`moov`)
+> **Caso de Referência:** VM `rdp` (`10.0.0.50`) | ESXi `10.0.0.20` ➔ Proxmox `10.0.0.10` (`pve-src`)
 
 ---
 
@@ -34,34 +34,34 @@ $map="BCDFGHJKMPQRTVWXY2346789"; $value = (get-itemproperty "HKLM:\SOFTWARE\Micr
 *Anote a chave retornada para reativação posterior.*
 
 ### 0.2 Sincronização Prévia dos Dados de Marketing
-Com o servidor de produção ainda ligado na origem (`10.1.50.14`), sincronize a pasta do Setor Marketing para o Proxmox (`/Pool2/marketing_backup`).
+Com o servidor de produção ainda ligado na origem (`10.0.0.50`), sincronize a pasta do Setor Marketing para o Proxmox (`/Pool2/marketing_backup`).
 
-Execute no Proxmox VE (`10.1.50.212`):
+Execute no Proxmox VE (`10.0.0.10`):
 ```bash
 /root/sync_marketing.sh
 ```
-*Este script monta automaticamente `//10.1.50.14/SETOR MARKETING` em `/mnt/win_marketing` usando as credenciais de `/root/.env`, sincroniza incrementalmente via `rsync` com log em `/var/log/sync_marketing.log` e desmonta de forma limpa.*
+*Este script monta automaticamente `//10.0.0.50/SETOR MARKETING` em `/mnt/win_marketing` usando as credenciais de `/root/.env`, sincroniza incrementalmente via `rsync` com log em `/var/log/sync_marketing.log` e desmonta de forma limpa.*
 
 ### 0.3 Validar BitLocker e Snapshots
 - **BitLocker:** No CMD Admin, execute `manage-bde -status`. Se estiver ativo, desative antes da migração (`manage-bde -off C:`).
 - **Snapshots:** No vSphere/ESXi Client, verifique se há snapshots ativos na VM. **Consolide e remova todos** ("Delete All").
 - **Anotar MAC Address e IP:**
-  - MAC Address oficial da VM (ex: `00:0C:29:05:98:75`)
-  - Configurações IP (ex: `10.1.50.14/24`, Gateway `10.1.50.1`, DNS `10.1.50.1`)
+  - MAC Address oficial da VM (ex: `00:0C:29:AA:BB:CC`)
+  - Configurações IP (ex: `10.0.0.50/24`, Gateway `10.0.0.1`, DNS `10.0.0.1`)
 
 ### 0.4 Configurar Chaves SSH sem Senha (Proxmox ➔ ESXi)
 O streaming de disco de alta velocidade exige comunicação direta SSH sem interrupção de senha:
-1. No Proxmox VE (`10.1.50.212`), gere a chave se ainda não existir:
+1. No Proxmox VE (`10.0.0.10`), gere a chave se ainda não existir:
    ```bash
    ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
    ```
-2. Instale a chave pública no VMware ESXi 7.0 (`10.1.50.252`):
+2. Instale a chave pública no VMware ESXi 7.0 (`10.0.0.20`):
    ```bash
-   cat ~/.ssh/id_ed25519.pub | ssh root@10.1.50.252 "cat >> /etc/ssh/keys-root/authorized_keys"
+   cat ~/.ssh/id_ed25519.pub | ssh root@10.0.0.20 "cat >> /etc/ssh/keys-root/authorized_keys"
    ```
 3. Valide o acesso sem senha:
    ```bash
-   ssh root@10.1.50.252 "esxcli system version get"
+   ssh root@10.0.0.20 "esxcli system version get"
    ```
 
 ### 0.5 Desligamento Limpo da VM de Origem
@@ -75,7 +75,7 @@ shutdown /s /t 0
 
 ## 🛠️ Passo 1: Provisionamento da VM no Proxmox VE
 
-No terminal SSH do Proxmox VE (`10.1.50.212`):
+No terminal SSH do Proxmox VE (`10.0.0.10`):
 
 ```bash
 # 1.1 Criar a casca da VM (Ajustar VMID, memória, cores e MAC conforme o servidor)
@@ -83,7 +83,7 @@ qm create 104 --name rdp \
   --memory 12288 --cores 4 --cpu host \
   --machine pc-q35-8.1 --bios ovmf \
   --ostype win10 \
-  --net0 virtio=00:0C:29:05:98:75,bridge=vmbr0
+  --net0 virtio=00:0C:29:AA:BB:CC,bridge=vmbr0
 
 # 1.2 Criar o disco EFI limpo no Storage ZFS (Pool2)
 qm set 104 --efidisk0 Pool2:1,format=raw,efitype=4m,pre-enrolled-keys=0
@@ -106,7 +106,7 @@ Garante taxa sustentada de 106 MB/s sem sofrer gargalos ou *timeouts* da API Web
 
 No Proxmox VE:
 ```bash
-nohup ssh root@10.1.50.252 "cat '/vmfs/volumes/datastore1/rdp/rdp-flat.vmdk'" | \
+nohup ssh root@10.0.0.20 "cat '/vmfs/volumes/datastore1/rdp/rdp-flat.vmdk'" | \
   dd of=/dev/zvol/Pool2/vm-104-disk-1 status=progress bs=1M > /tmp/migration_rdp.log 2>&1 &
 ```
 
@@ -228,10 +228,10 @@ start devmgmt.msc
 
 ### 7.3 Configurar o IP Fixo na Placa VirtIO
 - Configure o IP estático na nova placa **Red Hat VirtIO Ethernet Adapter**:
-  - IP: `10.1.50.14`
+  - IP: `10.0.0.50`
   - Máscara: `255.255.255.0`
-  - Gateway: `10.1.50.1`
-  - DNS: `10.1.50.1` (ou DNS corporativo)
+  - Gateway: `10.0.0.1`
+  - DNS: `10.0.0.1` (ou DNS corporativo)
 
 ### 7.4 Reativar a Licença do Windows Server
 No CMD como Administrador:
@@ -271,7 +271,7 @@ Ou executar manualmente os passos equivalentes:
 ```bash
 # Criar ponto de montagem e conectar na nova unidade da VM
 mkdir -p /mnt/win_marketing_dest
-mount -t cifs "//10.1.50.14/SETOR MARKETING" /mnt/win_marketing_dest \
+mount -t cifs "//10.0.0.50/SETOR MARKETING" /mnt/win_marketing_dest \
     -o credentials=/root/.env,iocharset=utf8,vers=3.0
 
 # Copiar os arquivos restaurados do pool ZFS para a nova unidade da VM
@@ -283,15 +283,15 @@ umount /mnt/win_marketing_dest
 
 ### 7.8 Salvaguarda de Rede & Homologação sem Conflito de IP
 > ⚠️ **Atenção Crítica de Rede:**  
-> Enquanto o servidor antigo estiver em produção no ESXi com o IP `10.1.50.14`, a VM 104 no Proxmox DEVE permanecer com o cabo de rede desconectado (`link_down=1` na interface `net0`) para evitar conflito de ARP/IP na rede física:
+> Enquanto o servidor antigo estiver em produção no ESXi com o IP `10.0.0.50`, a VM 104 no Proxmox DEVE permanecer com o cabo de rede desconectado (`link_down=1` na interface `net0`) para evitar conflito de ARP/IP na rede física:
 > ```bash
 > # Para manter a rede desligada durante testes locais via console:
-> qm set 104 --net0 virtio=00:0C:29:05:98:75,bridge=vmbr0,link_down=1
+> qm set 104 --net0 virtio=00:0C:29:AA:BB:CC,bridge=vmbr0,link_down=1
 > ```
-> * **Para testar RDP em Homologação:** Altere temporariamente o IP da VM 104 via console para um IP livre da rede (ex: `10.1.50.214/24`) e ative o link (`link_down=0`).
+> * **Para testar RDP em Homologação:** Altere temporariamente o IP da VM 104 via console para um IP livre da rede (ex: `10.0.0.51/24`) e ative o link (`link_down=0`).
 > * **No Go-Live Oficial:** Após desligar a VM antiga no ESXi (`shutdown /s /t 0`), suba o link oficial na VM 104:
 > ```bash
-> qm set 104 --net0 virtio=00:0C:29:05:98:75,bridge=vmbr0,link_down=0
+> qm set 104 --net0 virtio=00:0C:29:AA:BB:CC,bridge=vmbr0,link_down=0
 > ```
 
 ---
@@ -326,7 +326,7 @@ Se ocorrer qualquer imprevisto grave durante o processo:
    ```
 2. **Rollback total para o VMware ESXi:**
    - Desligar a VM 104 no Proxmox (`qm stop 104`).
-   - Ligar novamente a VM `rdp` original no ESXi (`10.1.50.252`). Como o disco da origem permaneceu 100% intocado (apenas lido via `cat`), a VM original volta a produzir imediatamente.
+   - Ligar novamente a VM `rdp` original no ESXi (`10.0.0.20`). Como o disco da origem permaneceu 100% intocado (apenas lido via `cat`), a VM original volta a produzir imediatamente.
 
 ---
 

@@ -2,14 +2,14 @@
 # ==============================================================================
 # Script: sync_marketing.sh
 # Finalidade: Montar o compartilhamento do Setor Marketing da VM de produção
-#             (10.1.50.14) e sincronizar via rsync para o Proxmox (/Pool2/marketing_backup)
-# Execução: Executar no nó Proxmox VE (10.1.50.212) como root.
+#             (10.0.0.50) e sincronizar via rsync para o Proxmox (/Pool2/marketing_backup)
+# Execução: Executar no nó Proxmox VE (10.0.0.10) como root.
 # ==============================================================================
 
 set -e
 
 ENV_FILE="/root/.env"
-SRC_SHARE="//10.1.50.14/SETOR MARKETING"
+SRC_SHARE="//10.0.0.50/SETOR MARKETING"
 MOUNT_POINT="/mnt/win_marketing"
 DEST_DIR="/Pool2/marketing_backup"
 LOG_FILE="/var/log/sync_marketing.log"
